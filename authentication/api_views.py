@@ -5,13 +5,14 @@ from django.contrib.auth.models import User
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.authtoken.models import Token
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
     permission_classes,
 )
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from authentication.models import UserProfile
@@ -19,6 +20,7 @@ from authentication.permissions import IsProfileOwnerOrReadOnly, IsUnauthenticat
 from authentication.serializers import (
     LoginHelpRequestSerializer,
     PublicUserProfileSerializer,
+    RegisterSerializer,
     UserProfileSerializer,
 )
 from authentication.views import reputation_service
@@ -69,8 +71,35 @@ def _build_reputation_summary(user):
     }
 
 
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@_drf_rate_limit(scope="api_register", limit=10, period=60)
+def api_register(request):
+    serializer = RegisterSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    user = serializer.save()
+    token, _ = Token.objects.get_or_create(user=user)
+    return Response(
+        {
+            "token": token.key,
+            "username": user.username,
+            "email": user.email,
+        },
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["POST"])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def api_logout(request):
+    if request.auth is not None:
+        request.auth.delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 @api_view(["GET", "HEAD"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsProfileOwnerOrReadOnly])
 def profile_list(request):
     profiles = (
@@ -90,7 +119,7 @@ def profile_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def profile_me(request):
     profile, _ = UserProfile.objects.select_related("user").get_or_create(
@@ -117,7 +146,7 @@ def profile_me(request):
 
 
 @api_view(["GET", "HEAD"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsProfileOwnerOrReadOnly])
 def profile_detail(request, username):
     target_user = get_object_or_404(User, username=username, is_active=True)
@@ -131,7 +160,7 @@ def profile_detail(request, username):
 
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsUnauthenticatedOnly])
 @_drf_rate_limit(scope="login_help", limit=5, period=60)
 def login_help_list_create(request):
