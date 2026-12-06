@@ -55,24 +55,58 @@ class AuthenticationAPITest(APITestCase):
         )
         self.help_url = reverse("authentication_api:help-request-create")
 
-    def test_profile_list_only_active_and_no_private_fields(self):
-        response = self.client.get(self.list_url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        usernames = [item["username"] for item in response.data]
+    def test_profile_list_requires_auth_search_only_and_excludes_staff_and_private_fields(self):
+        # Anonim ditolak (mengikuti @login_required pada web).
+        anon_res = self.client.get(self.list_url, {"q": "azka"})
+        self.assertEqual(anon_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        staff_user = User.objects.create_user(
+            username="admin_rahasia",
+            email="admin@example.com",
+            password=self.password,
+            is_staff=True,
+            is_superuser=True,
+        )
+        UserProfile.objects.create(user=staff_user, full_name="Administrator")
+
+        self.client.force_authenticate(user=self.user)
+
+        # Tanpa query pencarian, tidak mengembalikan seluruh daftar pengguna.
+        empty_res = self.client.get(self.list_url)
+        self.assertEqual(empty_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(empty_res.data, [])
+
+        # Pencarian aktif tidak mengembalikan akun nonaktif maupun staff/superuser.
+        search_response = self.client.get(self.list_url, {"q": "a"})
+        self.assertEqual(search_response.status_code, status.HTTP_200_OK)
+        usernames = [item["username"] for item in search_response.data]
         self.assertIn("azka", usernames)
-        self.assertIn("frieren", usernames)
         self.assertNotIn("nonaktif", usernames)
-        for item in response.data:
+        self.assertNotIn("admin_rahasia", usernames)
+        for item in search_response.data:
             self.assertNotIn("phone_number", item)
             self.assertNotIn("address", item)
             self.assertNotIn("email", item)
 
-        search_response = self.client.get(self.list_url, {"q": "azka"})
-        self.assertEqual(search_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(search_response.data), 1)
-        self.assertEqual(search_response.data[0]["username"], "azka")
+        admin_search = self.client.get(self.list_url, {"q": "admin"})
+        self.assertEqual(admin_search.status_code, status.HTTP_200_OK)
+        self.assertEqual(admin_search.data, [])
 
     def test_public_profile_detail_excludes_private_data_and_includes_reputation(self):
+        # Anonim ditolak (mengikuti @login_required pada web).
+        self.assertEqual(
+            self.client.get(self.detail_url).status_code, status.HTTP_401_UNAUTHORIZED
+        )
+
+        staff_user = User.objects.create_user(
+            username="staff_hidden",
+            email="staff@example.com",
+            password=self.password,
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=staff_user, full_name="Staff")
+
+        self.client.force_authenticate(user=self.user)
         response = self.client.get(self.detail_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["username"], "frieren")
@@ -94,6 +128,12 @@ class AuthenticationAPITest(APITestCase):
         )
         self.assertEqual(
             self.client.get(inactive_url).status_code, status.HTTP_404_NOT_FOUND
+        )
+        staff_url = reverse(
+            "authentication_api:profile-detail", args=[staff_user.username]
+        )
+        self.assertEqual(
+            self.client.get(staff_url).status_code, status.HTTP_404_NOT_FOUND
         )
 
     def test_profile_me_anonymous_returns_401(self):

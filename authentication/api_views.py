@@ -100,18 +100,23 @@ def api_logout(request):
 
 @api_view(["GET", "HEAD"])
 @authentication_classes([TokenAuthentication, SessionAuthentication])
-@permission_classes([IsProfileOwnerOrReadOnly])
+@permission_classes([IsAuthenticated])
 def profile_list(request):
-    profiles = (
-        UserProfile.objects.filter(user__is_active=True)
-        .select_related("user")
-        .order_by("user__username", "id")
-    )
     keyword = request.query_params.get("q", "").strip()
-    if keyword:
-        profiles = profiles.filter(
+    if not keyword:
+        return Response([])
+    profiles = (
+        UserProfile.objects.filter(
+            user__is_active=True,
+            user__is_staff=False,
+            user__is_superuser=False,
+        )
+        .filter(
             Q(user__username__icontains=keyword) | Q(full_name__icontains=keyword)
         )
+        .select_related("user")
+        .order_by("user__username", "id")[:20]
+    )
     serializer = PublicUserProfileSerializer(
         profiles, many=True, context={"request": request}
     )
@@ -147,9 +152,18 @@ def profile_me(request):
 
 @api_view(["GET", "HEAD"])
 @authentication_classes([TokenAuthentication, SessionAuthentication])
-@permission_classes([IsProfileOwnerOrReadOnly])
+@permission_classes([IsAuthenticated])
 def profile_detail(request, username):
-    target_user = get_object_or_404(User, username=username, is_active=True)
+    if request.user.is_staff:
+        target_user = get_object_or_404(User, username=username)
+    else:
+        target_user = get_object_or_404(
+            User,
+            username=username,
+            is_active=True,
+            is_staff=False,
+            is_superuser=False,
+        )
     profile = UserProfile.objects.select_related("user").filter(user=target_user).first()
     if profile is None:
         profile = UserProfile(user=target_user)
