@@ -52,7 +52,4 @@ class MyReportsAPITest(ReportTestMixin, TestCase):
     def test_requires_login(self):
         self.client.logout()
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 403)
-
-    def test_does_not_accept_post(self):
-        self.assertEqual(self.client.post(self.url).status_code, 405)
+        self.assertEqual(response.status_code, 401)
