@@ -60,7 +60,9 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'corsheaders',
     'rest_framework',
+    'rest_framework.authtoken',
     'loans',
     'authentication',
     'items',
@@ -72,6 +74,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -186,3 +189,18 @@ AUTHENTICATION_BACKENDS = [
     'authentication.backends.GoogleAuthBackend',
     'authentication.backends.SSOUIAuthBackend',
 ]
+
+# Django REST Framework (Tutorial 10: TokenAuthentication + SessionAuthentication)
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+}
+
+# CORS untuk klien Flutter Web (Chrome) saat pengembangan lokal;
+# di production dapat diatur lewat environment variable CORS_ALLOW_ALL_ORIGINS.
+CORS_ALLOW_ALL_ORIGINS = os.getenv(
+    'CORS_ALLOW_ALL_ORIGINS',
+    'True' if not PRODUCTION else 'False',
+).lower() == 'true'

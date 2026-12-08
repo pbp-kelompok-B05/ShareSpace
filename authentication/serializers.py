@@ -1,7 +1,67 @@
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.html import strip_tags
 from rest_framework import serializers
 
 from authentication.models import LoginHelpRequest, UserProfile
+
+
+class RegisterSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150)
+    email = serializers.EmailField()
+    full_name = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    password = serializers.CharField(write_only=True, min_length=8)
+    password_confirm = serializers.CharField(write_only=True)
+
+    def validate_username(self, value):
+        cleaned = strip_tags(value or "").strip()
+        if not cleaned:
+            raise serializers.ValidationError("Username tidak boleh kosong.")
+        if User.objects.filter(username__iexact=cleaned).exists():
+            raise serializers.ValidationError("Username sudah digunakan.")
+        return cleaned
+
+    def validate_email(self, value):
+        cleaned = (value or "").strip().lower()
+        if User.objects.filter(email__iexact=cleaned).exists():
+            raise serializers.ValidationError("Email sudah terdaftar.")
+        return cleaned
+
+    def validate_full_name(self, value):
+        return strip_tags(value or "").strip()
+
+    def validate(self, attrs):
+        if attrs["password"] != attrs["password_confirm"]:
+            raise serializers.ValidationError(
+                {"password_confirm": "Konfirmasi kata sandi tidak cocok."}
+            )
+        temp_user = User(
+            username=attrs.get("username", ""),
+            email=attrs.get("email", ""),
+        )
+        try:
+            validate_password(attrs["password"], user=temp_user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)})
+        return attrs
+
+    def create(self, validated_data):
+        full_name = validated_data.pop("full_name", "")
+        validated_data.pop("password_confirm")
+        user = User.objects.create_user(
+            username=validated_data["username"],
+            email=validated_data["email"],
+            password=validated_data["password"],
+        )
+        UserProfile.objects.update_or_create(
+            user=user,
+            defaults={
+                "full_name": full_name,
+                "auth_provider": UserProfile.AuthProvider.LOCAL,
+            },
+        )
+        return user
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
