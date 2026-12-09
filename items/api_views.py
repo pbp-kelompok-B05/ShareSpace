@@ -1,11 +1,11 @@
 """API view Modul 2 (Django REST Framework), mengikuti pola Tutorial 07.
 
-Alur request: URL -> SessionAuthentication -> permission -> method -> view -> serializer -> Response.
-Autentikasi memakai session (cookie), jadi POST/PUT/PATCH/DELETE wajib menyertakan token CSRF.
+Alur request: URL -> TokenAuthentication/SessionAuthentication -> permission -> method -> view -> serializer -> Response.
+Klien mobile (Flutter) memakai header Authorization: Token <token>, sedangkan klien web memakai session (cookie) + CSRF.
 """
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -40,7 +40,7 @@ def _check_manageable(request, item):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthenticatedOrReadOnly])
 def item_list(request):
     if request.method in ("GET", "HEAD"):
@@ -55,7 +55,7 @@ def item_list(request):
 
 
 @api_view(["GET", "HEAD"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def item_mine(request):
     """Barang milik akun yang login (yang belum dihapus)."""
@@ -64,7 +64,7 @@ def item_mine(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthenticatedOrReadOnly])
 def item_detail(request, item_id):
     # Barang terhapus disaring manager default dan pemilik nonaktif oleh visible(); keduanya 404.

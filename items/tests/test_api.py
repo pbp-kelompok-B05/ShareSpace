@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from items.models import Item
@@ -147,7 +148,7 @@ class ItemCreateAPITest(ItemAPITestBase):
     def test_guest_cannot_create(self):
         before = Item.objects.count()
         response = self.client.post(self.list_url, self.payload, format="json")
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(Item.objects.count(), before)
 
     def test_logged_in_user_can_create_and_becomes_owner(self):
@@ -221,7 +222,7 @@ class ItemUpdateAPITest(ItemAPITestBase):
                 response = getattr(self.client, method)(
                     self.detail_url, {"name": "Diubah"}, format="json",
                 )
-                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+                self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.item.refresh_from_db()
         self.assertFalse(self.item.is_deleted)
         self.assertEqual(self.item.name, "Tenda Dome Empat Orang")
@@ -334,7 +335,7 @@ class ItemDeleteAPITest(ItemAPITestBase):
 class ItemMineAPITest(ItemAPITestBase):
 
     def test_requires_login(self):
-        self.assertEqual(self.client.get(self.mine_url).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get(self.mine_url).status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_only_own_active_items(self):
         mine_deleted = Item.objects.create(
@@ -385,3 +386,89 @@ class ItemAPIMethodAndCSRFTest(ItemAPITestBase):
             self.list_url, self.payload, format="json", HTTP_X_CSRFTOKEN=token,
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+
+class ItemTokenAuthenticationAPITest(ItemAPITestBase):
+    """Autentikasi header Authorization: Token <key> untuk klien mobile (Flutter)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.owner_token = Token.objects.create(user=cls.owner)
+        cls.other_token = Token.objects.create(user=cls.other)
+
+    def _client_with_token(self, token_key=None):
+        client = APIClient(enforce_csrf_checks=True)
+        if token_key is not None:
+            client.credentials(HTTP_AUTHORIZATION=f"Token {token_key}")
+        return client
+
+    def test_mine_without_token_is_401(self):
+        client = self._client_with_token()
+        response = client.get(self.mine_url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_mine_with_invalid_token_is_401(self):
+        client = self._client_with_token("token-tidak-valid")
+        response = client.get(self.mine_url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_mine_with_valid_token_returns_200(self):
+        others = Item.objects.create(
+            owner=self.other, name="Barang Milik Lain", description=VALID_DESCRIPTION,
+            category=Item.Category.OTHER, condition=Item.Condition.GOOD,
+        )
+        client = self._client_with_token(self.owner_token.key)
+        response = client.get(self.mine_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        ids = self.result_ids(response)
+        self.assertIn(self.item.pk, ids)
+        self.assertNotIn(others.pk, ids)
+
+    def test_create_with_owner_token_succeeds(self):
+        client = self._client_with_token(self.owner_token.key)
+        response = client.post(self.list_url, self.payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        created = Item.objects.get(pk=response.data["id"])
+        self.assertEqual(created.owner, self.owner)
+
+    def test_patch_with_owner_token_succeeds(self):
+        client = self._client_with_token(self.owner_token.key)
+        response = client.patch(self.detail_url, {"name": "Tenda Token Baru"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.name, "Tenda Token Baru")
+
+    def test_delete_with_owner_token_succeeds(self):
+        client = self._client_with_token(self.owner_token.key)
+        response = client.delete(self.detail_url)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Item.objects.filter(pk=self.item.pk).exists())
+        self.assertTrue(Item.all_objects.get(pk=self.item.pk).is_deleted)
+
+    def test_patch_and_delete_with_non_owner_token_is_403(self):
+        client = self._client_with_token(self.other_token.key)
+        for method in ("patch", "delete"):
+            with self.subTest(method=method):
+                response = getattr(client, method)(
+                    self.detail_url, {"name": "Diubah Bukan Pemilik"}, format="json",
+                )
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+                self.assertEqual(response.data["detail"], FORBIDDEN_MESSAGE)
+        self.item.refresh_from_db()
+        self.assertFalse(self.item.is_deleted)
+        self.assertEqual(self.item.name, "Tenda Dome Empat Orang")
+
+    def test_patch_and_delete_borrowed_item_with_owner_token_is_403(self):
+        Item.objects.filter(pk=self.item.pk).update(is_available=False)
+        client = self._client_with_token(self.owner_token.key)
+        for method in ("patch", "delete"):
+            with self.subTest(method=method):
+                response = getattr(client, method)(
+                    self.detail_url, {"name": "Diubah Saat Dipinjam"}, format="json",
+                )
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+                self.assertEqual(response.data["detail"], BORROWED_MESSAGE)
+        self.item.refresh_from_db()
+        self.assertFalse(self.item.is_deleted)
+        self.assertEqual(self.item.name, "Tenda Dome Empat Orang")
