@@ -2,10 +2,13 @@
 
 import django.core.validators
 import django.db.models.deletion
+import uuid
 from django.conf import settings
 from django.db import migrations, models
 
 
+# PK CODLocation langsung UUID: PostgreSQL tidak bisa meng-cast bigint ke uuid, sehingga
+# AlterField id di 0002 gagal di PWS. Dengan ini 0002 menjadi no-op untuk kolom id.
 class Migration(migrations.Migration):
 
     initial = True
@@ -18,7 +21,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='CODLocation',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
                 ('name', models.CharField(max_length=150)),
                 ('address', models.TextField()),
                 ('latitude', models.DecimalField(decimal_places=6, max_digits=9, validators=[django.core.validators.MinValueValidator(-90), django.core.validators.MaxValueValidator(90)])),
