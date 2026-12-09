@@ -481,3 +481,34 @@ class AuthenticationAPITest(APITestCase):
         self.assertEqual(me_res.status_code, status.HTTP_200_OK)
         self.assertEqual(me_res.data["auth_provider"], UserProfile.AuthProvider.GOOGLE)
         self.assertEqual(me_res.data["full_name"], "Pengguna Google")
+
+    def test_api_deactivate_account_disables_user_and_revokes_token(self):
+        deactivate_url = reverse("authentication_api:api-deactivate")
+        token_url = reverse("authentication_api:api-token-auth")
+
+        # Anonim ditolak.
+        self.assertEqual(
+            self.client.post(deactivate_url).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+        # Login lalu nonaktifkan akun sendiri.
+        login_res = self.client.post(
+            token_url,
+            {"username": "azka", "password": self.password},
+            format="json",
+        )
+        token_key = login_res.data["token"]
+
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Token {token_key}")
+        res = client.post(deactivate_url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_active)
+
+        # Token lama tidak lagi berlaku setelah nonaktifkan akun.
+        self.assertEqual(
+            client.get(self.me_url).status_code, status.HTTP_401_UNAUTHORIZED
+        )

@@ -128,6 +128,20 @@ def api_logout(request):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@api_view(["POST"])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def api_deactivate_account(request):
+    user = request.user
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+    Token.objects.filter(user=user).delete()
+    return Response(
+        {"detail": "Akun Anda telah berhasil dinonaktifkan."},
+        status=status.HTTP_200_OK,
+    )
+
+
 @api_view(["GET", "HEAD"])
 @authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthenticated])

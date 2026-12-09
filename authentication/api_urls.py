@@ -10,6 +10,7 @@ urlpatterns = [
     path("register/", api_views.api_register, name="api-register"),
     path("google/", api_views.api_google_login, name="api-google-login"),
     path("logout/", api_views.api_logout, name="api-logout"),
+    path("deactivate/", api_views.api_deactivate_account, name="api-deactivate"),
     path("profiles/", api_views.profile_list, name="profile-list"),
     path("profiles/me/", api_views.profile_me, name="profile-me"),
     path("profiles/<str:username>/", api_views.profile_detail, name="profile-detail"),
