@@ -2,7 +2,7 @@ from functools import wraps
 import math
 
 from django.contrib.auth import authenticate
-from django.contrib.auth.models import User
+from django.contrib.auth.models import User, update_last_login
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -79,6 +79,7 @@ def api_register(request):
     serializer = RegisterSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
+    update_last_login(None, user)
     token, _ = Token.objects.get_or_create(user=user)
     return Response(
         {
@@ -106,6 +107,7 @@ def api_google_login(request):
             {"detail": "Autentikasi Google gagal atau token tidak valid."},
             status=status.HTTP_401_UNAUTHORIZED,
         )
+    update_last_login(None, user)
     token, _ = Token.objects.get_or_create(user=user)
     return Response(
         {
