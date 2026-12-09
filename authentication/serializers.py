@@ -67,6 +67,8 @@ class RegisterSerializer(serializers.Serializer):
 class UserProfileSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
     email = serializers.CharField(source="user.email", read_only=True)
+    date_joined = serializers.DateTimeField(source="user.date_joined", read_only=True)
+    last_login = serializers.DateTimeField(source="user.last_login", read_only=True)
     auth_provider_display = serializers.SerializerMethodField()
 
     class Meta:
@@ -83,8 +85,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "auth_provider",
             "auth_provider_display",
             "is_verified",
+            "date_joined",
+            "last_login",
         ]
-        read_only_fields = ["id", "auth_provider", "is_verified"]
+        read_only_fields = ["id", "auth_provider", "is_verified", "date_joined", "last_login"]
 
     def get_auth_provider_display(self, obj):
         return obj.get_auth_provider_display()
@@ -151,6 +155,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 class PublicUserProfileSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
+    date_joined = serializers.DateTimeField(source="user.date_joined", read_only=True)
     auth_provider_display = serializers.SerializerMethodField()
 
     class Meta:
@@ -163,6 +168,7 @@ class PublicUserProfileSerializer(serializers.ModelSerializer):
             "auth_provider",
             "auth_provider_display",
             "is_verified",
+            "date_joined",
         ]
         read_only_fields = fields
 
