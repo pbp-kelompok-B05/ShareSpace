@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.urls import reverse
@@ -437,3 +439,45 @@ class AuthenticationAPITest(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("password", response.data)
+
+    def test_api_google_login_missing_or_invalid_credential(self):
+        google_url = reverse("authentication_api:api-google-login")
+
+        missing_res = self.client.post(google_url, {}, format="json")
+        self.assertEqual(missing_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        with patch(
+            "authentication.backends.GoogleAuthBackend.verify_token",
+            return_value=None,
+        ):
+            invalid_res = self.client.post(
+                google_url, {"credential": "token-palsu"}, format="json"
+            )
+        self.assertEqual(invalid_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_api_google_login_valid_returns_drf_token(self):
+        google_url = reverse("authentication_api:api-google-login")
+        fake_payload = {
+            "email": "google.user@example.com",
+            "name": "Pengguna Google",
+            "picture": "https://example.com/avatar.jpg",
+            "email_verified": "true",
+        }
+        with patch(
+            "authentication.backends.GoogleAuthBackend.verify_token",
+            return_value=fake_payload,
+        ):
+            response = self.client.post(
+                google_url, {"credential": "valid-google-id-token"}, format="json"
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("token", response.data)
+        self.assertEqual(response.data["email"], "google.user@example.com")
+
+        token_client = APIClient()
+        token_client.credentials(HTTP_AUTHORIZATION=f"Token {response.data['token']}")
+        me_res = token_client.get(self.me_url)
+        self.assertEqual(me_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(me_res.data["auth_provider"], UserProfile.AuthProvider.GOOGLE)
+        self.assertEqual(me_res.data["full_name"], "Pengguna Google")

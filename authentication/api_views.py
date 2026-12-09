@@ -1,6 +1,7 @@
 from functools import wraps
 import math
 
+from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -86,6 +87,33 @@ def api_register(request):
             "email": user.email,
         },
         status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@_drf_rate_limit(scope="api_google_login", limit=15, period=60)
+def api_google_login(request):
+    credential = str(request.data.get("credential") or "").strip()
+    if not credential:
+        return Response(
+            {"detail": "Kredensial Google tidak ditemukan."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    user = authenticate(request, google_credential=credential)
+    if user is None:
+        return Response(
+            {"detail": "Autentikasi Google gagal atau token tidak valid."},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
+    token, _ = Token.objects.get_or_create(user=user)
+    return Response(
+        {
+            "token": token.key,
+            "username": user.username,
+            "email": user.email,
+        },
+        status=status.HTTP_200_OK,
     )
 
 
