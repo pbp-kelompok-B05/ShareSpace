@@ -17,4 +17,5 @@ urlpatterns = [
     path("borrowed/<uuid:pk>/", loan_mark_borrowed, name="mark_borrowed"),
     path("return/<uuid:pk>/", loan_request_return, name="request_return"),
     path("complete/<uuid:pk>/", loan_complete, name="complete"),
+    path("mobile/recaptcha/", mobile_recaptcha, name="mobile_recaptcha"),
 ]
