@@ -1,8 +1,9 @@
+import os
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
@@ -10,6 +11,8 @@ from .models import LoanRequest
 from .forms import LoanRequestForm
 from .recaptcha import verify_recaptcha
 from items.models import Item
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 
 LOGIN_URL = "authentication:login"
 
@@ -365,3 +368,32 @@ def loan_complete(request, pk):
         item.save()
 
     return JsonResponse({"message": "Pengembalian dikonfirmasi. Transaksi selesai."}, status=200)
+
+# Halaman reCAPTCHA untuk aplikasi Flutter
+@require_GET
+@never_cache
+def mobile_recaptcha(request):
+    # Pastikan konfigurasi reCAPTCHA sudah tersedia.
+    if not settings.RECAPTCHA_SITE_KEY or not settings.RECAPTCHA_SECRET_KEY:
+        return HttpResponse("reCAPTCHA belum dikonfigurasi.", status=503)
+
+    web_origin = ""
+    # Tentukan alamat Flutter Web yang boleh menerima token.
+    if request.GET.get("platform") == "web":
+        default_origin = "http://localhost:7357" if settings.DEBUG else ""
+        web_origin = os.getenv("LOAN_WEB_ORIGIN", default_origin,).strip()
+
+        if not web_origin or web_origin == "*":
+            return HttpResponse("Origin Flutter Web belum dikonfigurasi.", status=503)
+
+    # Kirim site key ke halaman HTML.
+    response = render(request, "loan_mobile_recaptcha.html", {
+        "site_key": settings.RECAPTCHA_SITE_KEY,
+        "web_origin": web_origin,
+    })
+
+    # Izinkan popup reCAPTCHA berkomunikasi dengan Flutter Web.
+    if web_origin:
+        response["Cross-Origin-Opener-Policy"] = "unsafe-none"
+
+    return response

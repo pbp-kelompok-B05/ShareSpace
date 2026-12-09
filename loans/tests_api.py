@@ -68,11 +68,11 @@ class LoanRESTAPITests(APITestCase):
         for endpoint in endpoints:
             with self.subTest(endpoint=endpoint):
                 response = self.client.get(endpoint)
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, 401)
                 self.assertEqual(response["Content-Type"], "application/json")
                 self.assertNotIn("Location", response)
 
-        self.assertEqual(self.client.post(self.url(), self.data(), format="json").status_code, 403)
+        self.assertEqual(self.client.post(self.url(), self.data(), format="json").status_code, 401)
 
     # Daftar transaksi sesuai peran dan filter status.
     def test_list_roles_status_and_pagination(self):
@@ -534,7 +534,7 @@ class LoanRESTAPITests(APITestCase):
         self.borrower.is_active = False
         self.borrower.save()
 
-        self.assertEqual(self.client.get(self.url()).status_code, 403)
+        self.assertEqual(self.client.get(self.url()).status_code, 401)
 
     # DELETE, PUT, dan GET pada endpoint aksi tidak diperbolehkan.
     def test_delete_put_and_get_on_actions_are_not_allowed(self):
@@ -566,12 +566,12 @@ class LoanRESTAPITests(APITestCase):
     def test_anonymous_writes_do_not_modify_transactions(self):
         loan = self.loan()
         response = self.client.patch(self.url("detail", loan), {"notes": "Tidak boleh tersimpan"}, format="json")
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
 
         for action in ("cancel", "approve", "reject", "mark-borrowed", "request-return", "complete"):
             with self.subTest(action=action):
                 response = self.client.post(self.url(action, loan), {}, format="json")
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, 401)
                 self.assertEqual(response["Content-Type"], "application/json")
 
         loan.refresh_from_db()
@@ -643,4 +643,44 @@ class LoanRESTAPITests(APITestCase):
 
         loan.refresh_from_db()
         self.assertEqual(loan.status, LoanRequest.Status.CANCELLED)
-        
+
+    # Peminjam dapat mengakses transaksi menggunakan token.
+    def test_borrower_can_access_loans_with_token(self):
+        loan = self.loan()
+        self.loan(borrower=self.other)
+        # Login melalui endpoint yang digunakan Flutter.
+        login = self.client.post(
+            "/api/v1/auth/token/",
+            {
+                "username": self.borrower.username,
+                "password": "TestPass123!",
+            },
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200)
+        # Buat client baru yang menggunakan token.
+        client = APIClient()
+        token = login.data["token"]
+        client.credentials(
+            HTTP_AUTHORIZATION=f"Token {token}"
+        )
+        # Ambil daftar transaksi peminjam.
+        response = client.get(
+            self.url(),
+            {"role": "borrower"},
+        )
+        self.assertEqual(response.status_code, 200)
+        # Pastikan hanya transaksi milik pengguna yang muncul.
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], str(loan.pk))
+        # Pastikan token juga dapat digunakan untuk membatalkan.
+        response = client.post(self.url("cancel", loan))
+        self.assertEqual(response.status_code, 200)
+        loan.refresh_from_db()
+        self.assertEqual(loan.status, LoanRequest.Status.CANCELLED)
+
+    # Token yang tidak valid harus ditolak.
+    def test_invalid_token_is_rejected(self):
+        self.client.credentials(HTTP_AUTHORIZATION="Token invalid-token")
+        response = self.client.get(self.url())
+        self.assertEqual(response.status_code, 401)

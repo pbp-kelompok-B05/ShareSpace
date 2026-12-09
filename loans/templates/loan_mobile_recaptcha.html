@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verifikasi peminjaman</title>
+</head>
+
+<body>
+    <h2>Verifikasi peminjaman</h2>
+    <p id="info" role="status">Selesaikan reCAPTCHA untuk melanjutkan.</p>
+
+    <!-- Widget Google reCAPTCHA -->
+    <div class="g-recaptcha"
+        data-sitekey="{{ site_key }}"
+        data-size="compact"
+        data-callback="onVerified"
+        data-expired-callback="onExpired"
+        data-error-callback="onError">
+    </div>
+
+    <!-- Alamat Flutter Web dari Django -->
+    {{ web_origin|json_script:"web-origin" }}
+
+    <script>
+        const webOrigin = JSON.parse(document.getElementById("web-origin").textContent);
+        const info = document.getElementById("info");
+
+        window.loanCaptchaToken = ""; // Tempat penyimpanan sementara token untuk Android
+
+        // Dipanggil ketika verifikasi berhasil
+        function onVerified(token) {
+            if (!webOrigin) { // Flutter Android
+                window.loanCaptchaToken = token;
+                info.textContent = "Verifikasi berhasil. Tekan Lanjutkan di aplikasi.";
+                return;
+            }
+
+            // Flutter Web
+            if (!window.opener || window.opener.closed) {
+                info.textContent = "Buka kembali verifikasi dari aplikasi ShareSpace.";
+                return;
+            }
+
+            // Kirim token ke halaman Flutter Web
+            window.opener.postMessage(
+                {
+                    type: "loan-recaptcha",
+                    token: token
+                },
+                webOrigin
+            );
+            
+            info.textContent = "Verifikasi selesai. Kembali ke aplikasi.";
+        }
+
+        // Dipanggil ketika token kedaluwarsa.
+        function onExpired() {
+            window.loanCaptchaToken = "";
+            info.textContent = "Verifikasi kedaluwarsa. Silakan ulangi.";
+        }
+
+        // Dipanggil ketika terjadi kesalahan.
+        function onError() {
+            window.loanCaptchaToken = "";
+            info.textContent = "Verifikasi gagal. Periksa koneksi dan muat ulang halaman.";
+        }
+    </script>
+
+    <!-- Memuat Google reCAPTCHA -->
+    <script src="https://www.google.com/recaptcha/api.js" async defer onerror="onError()"></script>
+</body>
+</html>

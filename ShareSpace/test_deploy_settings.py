@@ -64,3 +64,29 @@ class ProductionSettingsTest(SimpleTestCase):
         self.assertTrue(loaded["DEBUG"])
         self.assertTrue(loaded["SECRET_KEY"])
         self.assertFalse(loaded["SESSION_COOKIE_SECURE"])
+
+
+STATIC_PROBE = """
+from django.test import Client
+response = Client().get("/static/css/style.css", HTTP_HOST="localhost")
+print(response.status_code)
+"""
+
+
+class ProductionStaticFilesTest(SimpleTestCase):
+    """PWS tidak menjalankan collectstatic, jadi CSS harus tetap tersaji tanpa folder staticfiles/."""
+
+    def test_production_serves_css_without_collectstatic(self):
+        env = {
+            **os.environ,
+            "DJANGO_SETTINGS_MODULE": "ShareSpace.settings",
+            "PRODUCTION": "true",
+            "SECRET_KEY": "kunci-rahasia-production-yang-panjang-dan-acak",
+        }
+        result = subprocess.run(
+            [sys.executable, "-c", "import django; django.setup()\n" + STATIC_PROBE],
+            cwd=BASE_DIR, env=env, capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((BASE_DIR / "staticfiles").exists(), "hapus staticfiles/ lokal agar uji ini bermakna")
+        self.assertEqual(result.stdout.strip().splitlines()[-1], "200")

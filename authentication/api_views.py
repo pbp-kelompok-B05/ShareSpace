@@ -1,7 +1,8 @@
 from functools import wraps
 import math
 
-from django.contrib.auth.models import User
+from django.contrib.auth import authenticate
+from django.contrib.auth.models import User, update_last_login
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -78,6 +79,7 @@ def api_register(request):
     serializer = RegisterSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
+    update_last_login(None, user)
     token, _ = Token.objects.get_or_create(user=user)
     return Response(
         {
@@ -90,12 +92,54 @@ def api_register(request):
 
 
 @api_view(["POST"])
+@permission_classes([AllowAny])
+@_drf_rate_limit(scope="api_google_login", limit=15, period=60)
+def api_google_login(request):
+    credential = str(request.data.get("credential") or "").strip()
+    if not credential:
+        return Response(
+            {"detail": "Kredensial Google tidak ditemukan."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    user = authenticate(request, google_credential=credential)
+    if user is None:
+        return Response(
+            {"detail": "Autentikasi Google gagal atau token tidak valid."},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
+    update_last_login(None, user)
+    token, _ = Token.objects.get_or_create(user=user)
+    return Response(
+        {
+            "token": token.key,
+            "username": user.username,
+            "email": user.email,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
 @authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def api_logout(request):
     if request.auth is not None:
         request.auth.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["POST"])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def api_deactivate_account(request):
+    user = request.user
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+    Token.objects.filter(user=user).delete()
+    return Response(
+        {"detail": "Akun Anda telah berhasil dinonaktifkan."},
+        status=status.HTTP_200_OK,
+    )
 
 
 @api_view(["GET", "HEAD"])

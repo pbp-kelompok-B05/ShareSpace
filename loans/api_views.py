@@ -4,8 +4,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -33,7 +32,6 @@ def _lock_loan(request, pk):
 
 # Loan list and create API
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def loan_list(request):
     if request.method in ("GET", "HEAD"):
@@ -95,7 +93,6 @@ def loan_list(request):
 
 # Loan detail and update API
 @api_view(["GET", "HEAD", "PATCH"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def loan_detail(request, pk):
     if request.method in ("GET", "HEAD"):
@@ -168,42 +165,36 @@ def _transition(request, pk, role, expected_status, target_status=None, returnin
 
 # Cancel loan API
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def loan_cancel(request, pk):
     return _transition(request, pk, "borrower", LoanRequest.Status.PENDING, LoanRequest.Status.CANCELLED)
 
 # Approve loan API
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def loan_approve(request, pk):
     return _transition(request, pk, "lender", LoanRequest.Status.PENDING, LoanRequest.Status.APPROVED)
 
 # Reject loan API
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def loan_reject(request, pk):
     return _transition(request, pk, "lender", LoanRequest.Status.PENDING, LoanRequest.Status.REJECTED)
 
 # Mark loan borrowed API
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def loan_mark_borrowed(request, pk):
     return _transition(request, pk, "lender", LoanRequest.Status.APPROVED, LoanRequest.Status.BORROWED)
 
 # Request return API
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def loan_request_return(request, pk):
     return _transition(request, pk, "borrower", LoanRequest.Status.BORROWED, returning=True)
 
 # Complete loan API
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def loan_complete(request, pk):
     return _transition(request, pk, "lender", LoanRequest.Status.BORROWED, LoanRequest.Status.COMPLETED)
