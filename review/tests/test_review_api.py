@@ -55,7 +55,7 @@ class UserReviewAPITest(ReputationDataMixin, TestCase):
         for endpoint in ("reviews/", "reputation/"):
             with self.subTest(endpoint=endpoint):
                 response = self.client.get(self.base_url + endpoint)
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, 401)
                 self.assertIn("detail", response.json())
 
     def test_endpoints_return_404_for_inactive_user(self):

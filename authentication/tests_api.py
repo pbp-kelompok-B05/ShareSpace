@@ -55,24 +55,58 @@ class AuthenticationAPITest(APITestCase):
         )
         self.help_url = reverse("authentication_api:help-request-create")
 
-    def test_profile_list_only_active_and_no_private_fields(self):
-        response = self.client.get(self.list_url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        usernames = [item["username"] for item in response.data]
+    def test_profile_list_requires_auth_search_only_and_excludes_staff_and_private_fields(self):
+        # Anonim ditolak (mengikuti @login_required pada web).
+        anon_res = self.client.get(self.list_url, {"q": "azka"})
+        self.assertEqual(anon_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        staff_user = User.objects.create_user(
+            username="admin_rahasia",
+            email="admin@example.com",
+            password=self.password,
+            is_staff=True,
+            is_superuser=True,
+        )
+        UserProfile.objects.create(user=staff_user, full_name="Administrator")
+
+        self.client.force_authenticate(user=self.user)
+
+        # Tanpa query pencarian, tidak mengembalikan seluruh daftar pengguna.
+        empty_res = self.client.get(self.list_url)
+        self.assertEqual(empty_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(empty_res.data, [])
+
+        # Pencarian aktif tidak mengembalikan akun nonaktif maupun staff/superuser.
+        search_response = self.client.get(self.list_url, {"q": "a"})
+        self.assertEqual(search_response.status_code, status.HTTP_200_OK)
+        usernames = [item["username"] for item in search_response.data]
         self.assertIn("azka", usernames)
-        self.assertIn("frieren", usernames)
         self.assertNotIn("nonaktif", usernames)
-        for item in response.data:
+        self.assertNotIn("admin_rahasia", usernames)
+        for item in search_response.data:
             self.assertNotIn("phone_number", item)
             self.assertNotIn("address", item)
             self.assertNotIn("email", item)
 
-        search_response = self.client.get(self.list_url, {"q": "azka"})
-        self.assertEqual(search_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(search_response.data), 1)
-        self.assertEqual(search_response.data[0]["username"], "azka")
+        admin_search = self.client.get(self.list_url, {"q": "admin"})
+        self.assertEqual(admin_search.status_code, status.HTTP_200_OK)
+        self.assertEqual(admin_search.data, [])
 
     def test_public_profile_detail_excludes_private_data_and_includes_reputation(self):
+        # Anonim ditolak (mengikuti @login_required pada web).
+        self.assertEqual(
+            self.client.get(self.detail_url).status_code, status.HTTP_401_UNAUTHORIZED
+        )
+
+        staff_user = User.objects.create_user(
+            username="staff_hidden",
+            email="staff@example.com",
+            password=self.password,
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=staff_user, full_name="Staff")
+
+        self.client.force_authenticate(user=self.user)
         response = self.client.get(self.detail_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["username"], "frieren")
@@ -95,16 +129,24 @@ class AuthenticationAPITest(APITestCase):
         self.assertEqual(
             self.client.get(inactive_url).status_code, status.HTTP_404_NOT_FOUND
         )
+        staff_url = reverse(
+            "authentication_api:profile-detail", args=[staff_user.username]
+        )
+        self.assertEqual(
+            self.client.get(staff_url).status_code, status.HTTP_404_NOT_FOUND
+        )
 
-    def test_profile_me_anonymous_returns_403(self):
-        self.assertEqual(self.client.get(self.me_url).status_code, status.HTTP_403_FORBIDDEN)
+    def test_profile_me_anonymous_returns_401(self):
+        self.assertEqual(
+            self.client.get(self.me_url).status_code, status.HTTP_401_UNAUTHORIZED
+        )
         self.assertEqual(
             self.client.put(self.me_url, {}, format="json").status_code,
-            status.HTTP_403_FORBIDDEN,
+            status.HTTP_401_UNAUTHORIZED,
         )
         self.assertEqual(
             self.client.patch(self.me_url, {}, format="json").status_code,
-            status.HTTP_403_FORBIDDEN,
+            status.HTTP_401_UNAUTHORIZED,
         )
 
     def test_profile_me_authenticated_and_auto_creates_profile(self):
@@ -289,3 +331,109 @@ class AuthenticationAPITest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.full_name, "Dengan CSRF")
+
+    def test_token_login_and_authenticated_profile_access(self):
+        token_url = reverse("authentication_api:api-token-auth")
+        response = self.client.post(
+            token_url,
+            {"username": "azka", "password": self.password},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("token", response.data)
+
+        token_key = response.data["token"]
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Token {token_key}")
+        me_response = client.get(self.me_url)
+        self.assertEqual(me_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(me_response.data["username"], "azka")
+
+    def test_token_login_invalid_credentials_rejected(self):
+        token_url = reverse("authentication_api:api-token-auth")
+        response = self.client.post(
+            token_url,
+            {"username": "azka", "password": "SalahPassword123!"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_api_register_creates_user_profile_and_token(self):
+        register_url = reverse("authentication_api:api-register")
+        response = self.client.post(
+            register_url,
+            {
+                "username": "pengguna_baru",
+                "email": "baru@example.com",
+                "full_name": "Pengguna Baru",
+                "password": "PasswordKuat123!",
+                "password_confirm": "PasswordKuat123!",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertIn("token", response.data)
+        self.assertEqual(response.data["username"], "pengguna_baru")
+        self.assertTrue(User.objects.filter(username="pengguna_baru").exists())
+        profile = UserProfile.objects.get(user__username="pengguna_baru")
+        self.assertEqual(profile.full_name, "Pengguna Baru")
+        self.assertEqual(profile.auth_provider, UserProfile.AuthProvider.LOCAL)
+
+    def test_api_register_rejects_mismatched_password_and_duplicate_username(self):
+        register_url = reverse("authentication_api:api-register")
+        mismatch = self.client.post(
+            register_url,
+            {
+                "username": "user_baru_2",
+                "email": "baru2@example.com",
+                "password": "PasswordKuat123!",
+                "password_confirm": "BedaPassword123!",
+            },
+            format="json",
+        )
+        self.assertEqual(mismatch.status_code, status.HTTP_400_BAD_REQUEST)
+
+        duplicate = self.client.post(
+            register_url,
+            {
+                "username": "azka",
+                "email": "unik@example.com",
+                "password": "PasswordKuat123!",
+                "password_confirm": "PasswordKuat123!",
+            },
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_api_logout_revokes_token(self):
+        token_url = reverse("authentication_api:api-token-auth")
+        logout_url = reverse("authentication_api:api-logout")
+        login_res = self.client.post(
+            token_url,
+            {"username": "azka", "password": self.password},
+            format="json",
+        )
+        token_key = login_res.data["token"]
+
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Token {token_key}")
+        logout_res = client.post(logout_url)
+        self.assertEqual(logout_res.status_code, status.HTTP_204_NO_CONTENT)
+
+        after_logout = client.get(self.me_url)
+        self.assertEqual(after_logout.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_api_register_rejects_weak_password(self):
+        register_url = reverse("authentication_api:api-register")
+        response = self.client.post(
+            register_url,
+            {
+                "username": "user_sandi_lemah",
+                "email": "lemah@example.com",
+                "password": "12345678",
+                "password_confirm": "12345678",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("password", response.data)
