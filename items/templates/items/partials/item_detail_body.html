@@ -1,4 +1,4 @@
-{% load static %}
+{% load static review_tags %}
 {% comment %}
 Isi halaman detail barang (Figma Page 1, artboard Detail M2+M5). Dipisah dari detail.html agar
 bisa di-swap ulang lewat HTMX setelah edit (#item-detail, outerHTML).
@@ -32,7 +32,7 @@ Context: item, can_manage.
                 {% endif %}
                 <span class="badge badge-category item-detail-condition">Kondisi {{ item.get_condition_display }}</span>
             </div>
-            {# Slot ulasan peminjaman (Modul 5): include partial ulasan di sini setelah app review siap. #}
+            {% item_reviews item %}
         </div>
 
         <section class="card item-detail-panel" aria-labelledby="item-title">

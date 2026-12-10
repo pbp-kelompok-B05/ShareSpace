@@ -225,10 +225,10 @@ class LoanReportModerationTest(LoanReportMixin, TestCase):
 
     def test_loan_reports_do_not_add_queries_to_dashboard(self):
         url = reverse("review:report_list")
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(9):
             self.client.get(url)
         self.make_loan_report(self.make_loan(), reporter=self.borrower)
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(9):
             self.client.get(url)
 
     def test_admin_changelist_shows_loan_target(self):

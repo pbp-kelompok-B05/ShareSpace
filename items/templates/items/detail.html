@@ -5,6 +5,7 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'items/css/detail.css' %}">
+<link rel="stylesheet" href="{% static 'review/css/review.css' %}">
 {% if show_item_dialog %}<link rel="stylesheet" href="{% static 'items/css/form.css' %}">{% endif %}
 {% url 'loans:create' item.pk as loan_url %}
 {% if show_loan_dialog and loan_url %}<link rel="stylesheet" href="{% static 'css/loan_detail.css' %}">{% endif %}

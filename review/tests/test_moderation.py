@@ -142,7 +142,8 @@ class ModerationListTest(ModerationTestMixin, TestCase):
         )
         for _ in range(3):
             self.make_report(target_item=extra_item, status=Report.Status.REJECTED)
-        with self.assertNumQueries(5):
+        # 5 query daftar laporan + 4 query metrik platform dan transaksi terbaru.
+        with self.assertNumQueries(9):
             self.client.get(self.list_url)
 
     def test_htmx_request_returns_list_partial_only(self):
