@@ -1,8 +1,9 @@
+{% load static %}
 <footer class="site-footer">
     <div class="container footer-inner">
         <div class="footer-brand-group">
             <a class="brand footer-brand" href="{% url 'landing_page' %}" aria-label="ShareSpace, kembali ke beranda">
-                <span class="brand-logo" aria-hidden="true">SS</span>
+                <img class="brand-logo brand-logo-img" src="{% static 'images/logo.svg' %}" alt="" width="30" height="30">
                 <span class="brand-name">ShareSpace</span>
             </a>
             <span class="footer-tagline">Community Lending Library</span>
