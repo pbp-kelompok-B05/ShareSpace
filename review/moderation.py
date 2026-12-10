@@ -2,6 +2,7 @@ import json
 from functools import wraps
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
@@ -13,7 +14,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from review.forms import ModerationForm
-from review.htmx import is_htmx, render_list
+from items.models import Item
+from loans.models import LoanRequest
+from review.htmx import is_htmx, render_list, wants_partial
 from review.models import Report
 
 REPORTS_PER_PAGE = 15
@@ -45,6 +48,26 @@ def _safe_next(request):
     ):
         return next_url
     return reverse("review:report_list")
+
+
+RECENT_LOANS_ON_DASHBOARD = 5
+
+
+def _platform_overview(status_counts):
+    """Metrik platform dan transaksi terbaru untuk dashboard admin (halaman penuh saja)."""
+    return {
+        "platform_metrics": {
+            "users": get_user_model().objects.filter(is_active=True).count(),
+            "items": Item.objects.count(),
+            "active_loans": LoanRequest.objects.filter(
+                status=LoanRequest.Status.BORROWED
+            ).count(),
+            "pending_reports": status_counts[Report.Status.PENDING],
+        },
+        "recent_loans": LoanRequest.objects.select_related("borrower", "item__owner").order_by(
+            "-created_at"
+        )[:RECENT_LOANS_ON_DASHBOARD],
+    }
 
 
 @staff_required
@@ -93,6 +116,8 @@ def report_list(request):
         ],
         "next_url": request.get_full_path(),
     }
+    if not wants_partial(request):
+        context.update(_platform_overview(status_counts))
     return render_list(
         request, "review/report_list.html", "review/partials/moderation_list.html", context
     )

@@ -43,7 +43,11 @@ class DetailTestMixin(ItemTestMixin):
         with CaptureQueriesContext(connection) as ctx:
             self.client.get(url)
         item_queries = [q["sql"] for q in ctx.captured_queries if "items_item" in q["sql"]]
-        user_queries = [q["sql"] for q in ctx.captured_queries if "auth_user" in q["sql"]]
+        # Query ulasan barang (Modul 5) ikut join auth_user untuk nama pengulas; tidak dihitung.
+        user_queries = [
+            q["sql"] for q in ctx.captured_queries
+            if "auth_user" in q["sql"] and "review_review" not in q["sql"]
+        ]
         self.assertEqual(len(item_queries), 1)
         self.assertIn("auth_user", item_queries[0])
         self.assertEqual(user_queries, item_queries)
