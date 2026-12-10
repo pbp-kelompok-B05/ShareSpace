@@ -1,0 +1,33 @@
+{% comment %}
+Ulasan peminjam di halaman detail barang (desain "Ulasan Peminjam Sebelumnya").
+Dirender oleh tag {% item_reviews item %}. CSS: review/css/review.css.
+{% endcomment %}
+<section class="card item-reviews" aria-labelledby="item-reviews-title">
+    <div class="card-body gap-4">
+        <div class="item-reviews-head">
+            <div>
+                <h2 class="card-title m-0 text-lg" id="item-reviews-title">Ulasan Peminjam Sebelumnya</h2>
+                <p class="card-meta m-0">Berdasarkan {{ total }} peminjaman yang telah selesai.</p>
+            </div>
+            {% if total %}
+                <p class="item-reviews-score m-0">{{ average|floatformat:1 }} / 5.0</p>
+            {% endif %}
+        </div>
+        {% if reviews %}
+            <ul class="m-0 grid list-none gap-3 p-0">
+                {% for review in reviews %}
+                    <li class="item-review">
+                        <div class="item-review-meta">
+                            <strong class="text-ink">{{ review.reviewer.username }}</strong>
+                            <span class="card-meta">{{ review.created_at|date:"j M Y" }}</span>
+                        </div>
+                        {% include "review/partials/stars.html" with rating=review.rating %}
+                        {% if review.comment %}<p class="m-0">"{{ review.comment }}"</p>{% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="card-meta m-0">Belum ada ulasan untuk barang ini.</p>
+        {% endif %}
+    </div>
+</section>

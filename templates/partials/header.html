@@ -1,3 +1,4 @@
+{% load static %}
 {% comment %}
 Navbar global. Link modul memakai {% url ... as var %}: jika URL belum ada (app belum di-merge),
 var kosong dan link tidak ditampilkan, sehingga halaman tidak error (NoReverseMatch).
@@ -18,7 +19,7 @@ review:report_list, authentication:profile.
 <header class="site-header">
     <div class="container header-inner">
         <a class="brand" href="{{ landing_url }}" aria-label="ShareSpace, kembali ke beranda">
-            <span class="brand-logo" aria-hidden="true">SS</span>
+            <img class="brand-logo brand-logo-img" src="{% static 'images/logo.svg' %}" alt="" width="30" height="30">
             <span class="brand-name">ShareSpace</span>
         </a>
 

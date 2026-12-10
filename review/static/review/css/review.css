@@ -50,3 +50,22 @@
 
 /* Cuplikan ulasan di kartu profil */
 .review-snippet{display:grid;gap:4px;padding-top:12px;border-top:1px solid var(--line)}
+
+/* Ulasan peminjam di detail barang (MidTermDesign "Ulasan Peminjam Sebelumnya"). */
+.item-reviews-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px}
+.item-reviews-score{font:800 1.5rem/1 var(--font-heading);color:var(--green)}
+.item-review{display:grid;gap:6px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-subtle,var(--bg))}
+.item-review-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
+
+/* Dashboard admin (MidTermDesign "Dashboard Admin & Moderasi Platform"). */
+.admin-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 32px;padding:0;list-style:none}
+@media(min-width:768px){.admin-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.admin-metric{display:grid;gap:6px;padding:20px}
+.admin-metric strong{font:800 2rem/1 var(--font-heading);color:var(--ink)}
+.admin-metric-alert strong{color:var(--danger)}
+.admin-table-wrap{overflow-x:auto}
+.admin-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.admin-table th{padding:10px 12px;text-align:left;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+.admin-table td{padding:12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.badge-status-borrowed{border-color:var(--success-line);background:var(--success-bg);color:var(--green)}
+.badge-status-completed{border-color:var(--neutral-line);background:var(--neutral-bg);color:var(--neutral)}

@@ -123,8 +123,10 @@ class BrandFigmaTest(TestCase):
         self.html = self.client.get(reverse("landing_page")).content.decode()
 
     def test_logo_in_header_and_footer(self):
-        # Logo Figma: kotak hijau "SS" + teks "ShareSpace"; kotak hanya dekorasi.
-        self.assertEqual(self.html.count('<span class="brand-logo" aria-hidden="true">SS</span>'), 2)
+        # Logo desain final: ikon panah berbagi (SVG) + teks "ShareSpace"; ikon hanya dekorasi.
+        self.assertEqual(self.html.count('class="brand-logo brand-logo-img"'), 2)
+        self.assertIn("images/logo.svg", self.html)
+        self.assertNotIn('aria-hidden="true">SS</span>', self.html)
         self.assertEqual(self.html.count('<span class="brand-name">ShareSpace</span>'), 2)
         self.assertEqual(self.html.count('aria-label="ShareSpace, kembali ke beranda"'), 2)
         self.assertNotIn("brand-dot", self.html)

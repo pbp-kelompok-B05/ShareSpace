@@ -1,12 +1,26 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Dashboard laporan — ShareSpace{% endblock %}
+{% block title %}Dashboard Admin & Moderasi — ShareSpace{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'review/css/review.css' %}">
+{% endblock %}
 
 {% block content %}
 <section class="container py-10 md:py-14">
-    <span class="section-label">ADMIN</span>
-    <h1 class="m-0 mb-3 text-3xl md:text-4xl">Dashboard laporan</h1>
-    <p class="mb-6">Tinjau laporan komunitas. Alur status: Menunggu → Ditinjau → Selesai, atau Ditolak.</p>
+    <span class="section-label">DASHBOARD ADMIN</span>
+    <h1 class="m-0 mb-3 text-3xl md:text-4xl">Moderasi &amp; Metrik Platform</h1>
+    <p class="mb-6">Pantau kesehatan komunitas dan tinjau laporan. Alur status laporan: Menunggu → Ditinjau → Selesai, atau Ditolak.</p>
+
+    <ul class="admin-metrics" aria-label="Metrik platform">
+        <li class="card admin-metric"><span class="card-meta">Pengguna aktif</span><strong>{{ platform_metrics.users }}</strong></li>
+        <li class="card admin-metric"><span class="card-meta">Barang terdaftar</span><strong>{{ platform_metrics.items }}</strong></li>
+        <li class="card admin-metric"><span class="card-meta">Sedang dipinjam</span><strong>{{ platform_metrics.active_loans }}</strong></li>
+        <li class="card admin-metric admin-metric-alert"><span class="card-meta">Laporan menunggu</span><strong>{{ platform_metrics.pending_reports }}</strong></li>
+    </ul>
+
+    <h2 class="m-0 mb-3 text-xl">Ringkasan laporan</h2>
 
     <ul class="m-0 mb-8 grid list-none grid-cols-2 gap-3 p-0 md:grid-cols-4" aria-label="Ringkasan status laporan">
         {% for value, label, count in status_summary %}
@@ -57,8 +71,34 @@
         </div>
     </form>
 
+    <h2 class="m-0 mb-3 text-xl">Antrean laporan</h2>
     <div id="moderation-list" aria-live="polite">
         {% include "review/partials/moderation_list.html" %}
     </div>
+    <section class="card mt-8" aria-labelledby="recent-loans-title">
+        <div class="card-body gap-4">
+            <h2 class="card-title m-0 text-xl" id="recent-loans-title">Transaksi Terbaru</h2>
+            {% if recent_loans %}
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead><tr><th scope="col">Barang</th><th scope="col">Peminjam</th><th scope="col">Pemilik</th><th scope="col">Periode</th><th scope="col">Status</th></tr></thead>
+                        <tbody>
+                            {% for loan in recent_loans %}
+                                <tr>
+                                    <td><strong class="text-ink">{{ loan.item.name }}</strong></td>
+                                    <td>{{ loan.borrower.username }}</td>
+                                    <td>{{ loan.item.owner.username }}</td>
+                                    <td>{{ loan.start_date|date:"j M" }} – {{ loan.due_date|date:"j M Y" }}</td>
+                                    <td><span class="badge badge-status badge-status-{{ loan.status }}">{{ loan.get_status_display }}</span></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="card-meta m-0">Belum ada transaksi.</p>
+            {% endif %}
+        </div>
+    </section>
 </section>
 {% endblock %}

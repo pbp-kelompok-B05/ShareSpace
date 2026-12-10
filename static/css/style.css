@@ -211,6 +211,8 @@ button.button{border:0;font-family:inherit;cursor:pointer}
 .site-footer .footer-inner{min-height:88px}
 .footer-brand-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .footer-brand .brand-logo{width:26px;height:26px;border-radius:7px;font-size:11px}
+/* Logo gambar (panah berbagi) menggantikan monogram SS. */
+.brand-logo-img{display:block;background:none;object-fit:contain}
 .footer-brand .brand-name{font-size:16px}
 .footer-tagline{padding-left:12px;border-left:1px solid #ffffff33;color:#b4cbbd;font-size:12px}
 @media(max-width:700px){.brand-name{font-size:17px}.footer-brand-group{gap:8px 12px}}
